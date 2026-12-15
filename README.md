@@ -9,18 +9,17 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-13.0%2B-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="macOS 13+" />
-  <img src="https://img.shields.io/badge/Swift-5.9-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 5.9" />
+  <a href="https://github.com/wemcdonald/casttap/releases/latest"><img src="https://img.shields.io/github/v/release/wemcdonald/casttap?style=flat-square&color=0A84FF&label=Download" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/macOS-13.0%2B%20(Apple%20Silicon)-0A84FF?style=flat-square&logo=apple&logoColor=white" alt="macOS 13+" />
   <img src="https://img.shields.io/badge/Protocol-Cast%20Streaming%20Opus%20~400ms-00B4D8?style=flat-square" alt="Cast Streaming Opus ~400ms" />
-  <img src="https://img.shields.io/badge/CoreAudio-HAL%20Virtual%20Driver-6E56CF?style=flat-square" alt="CoreAudio HAL Driver" />
   <img src="https://img.shields.io/badge/License-MIT-30D158?style=flat-square" alt="MIT License" />
 </p>
 
 <p align="center">
+  <a href="#download">Download</a> •
   <a href="#why-casttap">Why CastTap</a> •
   <a href="#features">Features</a> •
-  <a href="#quick-start">Quick Start</a> •
-  <a href="#architecture">Architecture</a> •
+  <a href="#build-from-source">Build from Source</a> •
   <a href="#development">Development</a>
 </p>
 
@@ -68,28 +67,25 @@ macOS has AirPlay built in, but Google Nest speakers and Cast stereo pairs don't
 
 ---
 
-## Architecture
+## Download
 
-```mermaid
-flowchart LR
-    Apps["macOS Audio & Video Apps<br/>(YouTube, Plex, Spotify, Safari)"] -->|"CoreAudio Output +<br/>Lip-Sync Latency Hint"| HAL["CastTap.driver<br/>(CoreAudio HAL Plug-In)"]
-    HAL -->|"Hidden Capture Loopback<br/>48 kHz Float32 Stereo"| App["CastTap Menu Bar App<br/>(Swift + libopus)"]
-    App -->|"TLS Cast v2 Signaling<br/>GET_APP_AVAILABILITY / OFFER / ANSWER"| Cast["Google Nest Speakers<br/>&amp; Cast Speaker Groups"]
-    App -->|"UDP Real-Time Media (~400 ms)<br/>10 ms Opus + AES-128-CTR RTP + RTCP SR/NACK"| Cast
-```
+**[Download CastTap for macOS (Apple Silicon) → Latest Release](https://github.com/wemcdonald/casttap/releases/latest)**
 
-### Under the Hood
+The pre-built `CastTap.app` bundles `CastTap.driver` and `libopus`—no Homebrew or Xcode required.
 
-- **`Driver/CastTapDriver.c`** — Pure C CoreAudio `AudioServerPlugIn` exposing paired visible Output + hidden Capture ring-buffer devices, live renaming via custom HAL property `'ctcf'`, and dynamic `kAudioDevicePropertyLatency` updates via `'ctlt'`.
-- **`Sources/CastTapCore/CastStreaming/`** — Native Swift implementation of Cast Streaming:
-  - `CastStreamingSession` — `GET_APP_AVAILABILITY` (`85CDB22F` → `0F5096E8` → `CC1AD845` fallback) & WebRTC `OFFER`/`ANSWER` negotiation.
-  - `CastFrameCrypto` — Hardware-accelerated AES-128-CTR (`CommonCrypto`) with OpenScreen `frameId ⊕ aesIvMask` nonce derivation.
-  - `CastRtpPacketizer` & `CastRtcp` — 12-byte RTP + 7-byte Cast payload headers, 256-frame retransmission ring buffer, EMA-smoothed NTP↔RTP Sender Reports, and `"CAST"` PSFB NACK handling.
-- **`Sources/CastTapCore/Streaming/OpusFrameEncoder.swift`** — Real-time 10 ms (480-sample) stereo Opus encoder loading `libopus` dynamically via an arm64/x86_64 variadic-safe C shim (`COpusShim`).
+1. Download **`CastTap-1.0.0-arm64.dmg`** (or `.zip`) from [Releases](https://github.com/wemcdonald/casttap/releases/latest) and drag **CastTap.app** into **Applications**.
+2. Because CastTap is open-source and ad-hoc signed (not Apple-notarized), clear macOS Gatekeeper quarantine before first launch:
+   ```bash
+   xattr -cr /Applications/CastTap.app
+   ```
+3. Open **CastTap**, click **Install Virtual Audio Driver** in the menu bar popover (one-time admin prompt), then open **Settings → Speakers & Groups** to add your Nest speakers or stereo speaker groups.
+4. Select your newly named speaker from **System Settings → Sound**, the **macOS Sound menu**, or **CastTap**.
+
+> **Permissions:** macOS will prompt for **Microphone / Audio Capture** and **Local Network** access on first stream—used solely to read audio from CastTap's hidden loopback device and discover Cast speakers on your LAN.
 
 ---
 
-## Quick Start
+## Build from Source
 
 ### Prerequisites
 
@@ -122,14 +118,6 @@ open /Applications/CastTap.app
 ```
 
 > **Tip:** You can also install or update `CastTap.driver` directly from inside the CastTap menu bar popover or **Settings → Audio & Driver**.
-
-### First-Time Setup
-
-1. Click the **CastTap** icon in your menu bar → **Settings…**
-2. Under **Speakers & Groups**, click **Add** next to your Google Nest speaker or stereo speaker group.
-3. *(Optional)* Give it any custom name you like and press **Return**.
-4. Select your speaker from **System Settings → Sound**, the **macOS Sound menu**, or **CastTap**.
-5. Grant **Microphone / Audio Capture** and **Local Network** permissions when macOS prompts (used exclusively to read audio from CastTap's hidden loopback device and discover speakers on your LAN).
 
 ---
 
